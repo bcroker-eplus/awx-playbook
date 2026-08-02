@@ -46,10 +46,6 @@
       include_role:
         name: database
 
-    - name: Update Nautobot
-      include_role:
-        name: nautobot
-
     - name: Report Failure
       ansible.builtin.fail:
         msg: Rotation for device {{ inventory_hostname }} has failed. Keeper_update is {{keeper_password_updated}},  Device_password_updated is {{device_password_updated}}.
