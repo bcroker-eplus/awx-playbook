@@ -1,0 +1,75 @@
+---
+- name: Update password using Raritan module
+  vars: 
+    ansible_user: "{{ radius_user }}"
+    ansible_password: "{{ radius_password }}"
+  block:
+    - name: Edit configuration using radius
+      ansible.builtin.uri:
+        url: https://{{ansible_host}}/auth/user/{{local_user}}
+        user: "{{ ansible_user }}"
+        password: "{{ ansible_password }}"
+        method: POST
+        body: "{{ rpc_update_password }}"
+        force_basic_auth: true
+        body_format: json
+        validate_certs: false
+      register: http_result
+      changed_when: http_result.json is defined and http_result.json.result._ret_ == 0
+
+  rescue:
+    - name: set username and password to local
+      ansible.builtin.set_fact:
+        ansible_user: "{{ local_user }}"
+        ansible_password: "{{ local_password }}"
+      when: 
+        - http_result.status is defined and http_result.status == 401
+
+    - name: Edit configuration using local auth
+      ansible.builtin.uri:
+        url: https://{{ansible_host}}/auth/user/{{local_user}}
+        user: "{{ ansible_user }}"
+        password: "{{ ansible_password }}"
+        method: POST
+        body: "{{ rpc_update_password }}"
+        force_basic_auth: true
+        body_format: json
+        validate_certs: false
+      ignore_errors: true
+      register: http_result
+      changed_when: http_result.json is defined and http_result.json.result._ret_ == 0
+
+
+
+  always:
+
+    - name: Password updated complete setting device_password_updated to true
+      ansible.builtin.set_fact:
+        device_password_updated: true
+      when: 
+        - http_result.json is defined and http_result.json.result._ret_ == 0
+        
+    ## remove as radius adds complications to this testing.. 
+    # - name: Pause before testing login 
+    #   ansible.builtin.pause:
+    #     seconds: 10
+
+    # - name: Test Login
+    #   ansible.builtin.uri:
+    #     url: https://{{ansible_host}}/auth/user/{{local_user}}
+    #     user: "{{ ansible_user }}"
+    #     password: "{{ ansible_password }}"
+    #     method: GET
+    #     force_basic_auth: true
+    #     validate_certs: false
+    #   ignore_errors: true
+    #   register: http_login_result
+    #   when: 
+    #     - device_password_updated
+
+    # - name: Authentication Failure
+    #   ansible.builtin.set_fact:
+    #     device_password_updated: false
+    #   when: 
+    #     - http_login_result.status is defined and http_login_result.status == 401
+

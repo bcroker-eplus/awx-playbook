@@ -1,0 +1,57 @@
+---
+- name: Rotation
+  hosts: all
+  gather_facts: no
+  no_log: False
+  tasks:
+    - name: set facts
+      ansible.builtin.set_fact:
+        local_user: "{{ lookup('keepersecurity.keeper_secrets_manager.keeper', uid=hostvars[inventory_hostname]['uid'], field='login') }}"
+        local_password: "{{ lookup('keepersecurity.keeper_secrets_manager.keeper', uid=hostvars[inventory_hostname]['uid'], field='password') }}"
+        device_password_updated: false
+        keeper_password_updated: false
+
+    - name: Generate a new password
+      keepersecurity.keeper_secrets_manager.keeper_password:
+        length: 14
+        allow_digits: True
+        allow_lowercase: True
+        allow_uppercase: True
+        allow_symbols: False
+      register: generated_password
+
+    - name: Update Keeper Record
+      vars: 
+        new_password: "{{ generated_password.password }}"
+      include_role: 
+        name : keeper
+
+    - name: Call {{ansible_group}}/rotation module 
+      vars: 
+        new_password: "{{ generated_password.password }}"
+      include_role: 
+        name : "{{ ansible_group }}/rotation"
+      when: 
+        - keeper_password_updated == true  
+
+    - name: Rollback Keeper Record Changes
+      vars:
+        new_password: "{{ local_password }}"
+      include_role: 
+        name : keeper
+      when: 
+        - keeper_password_updated == true and device_password_updated == false
+
+    - name: Update Database
+      include_role:
+        name: database
+
+    - name: Update Nautobot
+      include_role:
+        name: nautobot
+
+    - name: Report Failure
+      ansible.builtin.fail:
+        msg: Rotation for device {{ inventory_hostname }} has failed. Keeper_update is {{keeper_password_updated}},  Device_password_updated is {{device_password_updated}}.
+      when: 
+        - device_password_updated == false or keeper_password_updated == false

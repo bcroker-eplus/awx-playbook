@@ -1,0 +1,43 @@
+---  
+- name: Update password using Juniper module
+  vars: 
+    ansible_user: "{{ radius_user }}"
+    ansible_password: "{{ radius_password }}"
+  block:
+    - name: Edit configuration using radius
+      ansible.netcommon.netconf_config:
+        content: "{{ rpc_update_password }}"
+        default_operation: merge
+        target: candidate
+        commit: yes
+        validate: yes
+        lock: always
+      register: commit_result
+      changed_when: commit_result.changed == True
+
+  rescue:
+    - name: set username and password to local
+      ansible.builtin.set_fact:
+        ansible_user: "{{ local_user }}"
+        ansible_password: "{{ local_password }}"
+      when: 
+        - commit_result.module_stderr is defined and commit_result.module_stderr == "AuthenticationException('Authentication failed.')"
+
+    - name: Edit configuration using local auth
+      ansible.netcommon.netconf_config:
+        content: "{{ rpc_update_password }}"
+        default_operation: merge
+        target: candidate
+        commit: yes
+        validate: yes
+        lock: always
+      register: commit_result
+      changed_when: commit_result.changed == True
+      ignore_errors: true
+
+  always:
+    - name: Password updated complete setting device_password_updated to true
+      ansible.builtin.set_fact:
+        device_password_updated: true
+      when: 
+        - commit_result is defined and commit_result.changed == True

@@ -1,0 +1,7 @@
+ansible_connection: local
+mysql_hostname: "{{ lookup('ansible.builtin.env', 'MYSQL_HOSTNAME') }}"
+mysql_username: "{{ lookup('ansible.builtin.env', 'MYSQL_USERNAME') }}"
+mysql_password: "{{ lookup('ansible.builtin.env', 'MYSQL_PASSWORD') }}"
+mysql_database: "{{ lookup('ansible.builtin.env', 'MYSQL_DATABASE') }}"
+mysql_table: "{{ lookup('ansible.builtin.env', 'MYSQL_TABLE') }}"
+mysql_event_table: "{{ lookup('ansible.builtin.env', 'MYSQL_EVENT_TABLE') }}"

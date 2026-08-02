@@ -1,0 +1,60 @@
+- name: Update Database
+  block:
+    - name: Update Database Timestamp
+      community.mysql.mysql_query:
+        login_host: "{{ mysql_hostname }}"
+        login_user: "{{ mysql_username }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+          UPDATE `{{ mysql_table }}` 
+          SET `last rotated` = "{{ now(utc=False, fmt='%Y-%m-%d %H:%M:%S') }}" , `retry count` = 0
+          WHERE uid = "{{hostvars[inventory_hostname]['uid']}}"
+      register: database_update_result
+    - name: Log
+      community.mysql.mysql_query:
+        login_host: "{{ mysql_hostname }}"
+        login_user: "{{ mysql_username }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+            INSERT INTO `{{ mysql_event_table }}` (`uid`, `title`, `timestamp`, `status`) VALUES ("{{hostvars[inventory_hostname]['uid']}}", "{{ inventory_hostname }}", "{{ now(utc=False, fmt='%Y-%m-%d %H:%M:%S') }}", "success")
+      register: log_result
+  when: 
+    - device_password_updated == true 
+
+- name: Update Database
+  block:
+    - name: Get Retry Counter
+      community.mysql.mysql_query:
+        login_host: "{{ mysql_hostname }}"
+        login_user: "{{ mysql_username }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+          SELECT `retry count` 
+          FROM `{{ mysql_table }}` 
+          WHERE uid = "{{ hostvars[inventory_hostname]['uid'] }}"
+      register: query_result
+    - name: Update Database retry Counter
+      community.mysql.mysql_query:
+        login_host: "{{ mysql_hostname }}"
+        login_user: "{{ mysql_username }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+            UPDATE `{{ mysql_table }}` 
+            SET `retry count` = {{ query_result['query_result'][0][0]['retry count']+1 }}
+            WHERE uid = "{{hostvars[inventory_hostname]['uid']}}"
+      register: password_retry
+    - name: Log
+      community.mysql.mysql_query:
+        login_host: "{{ mysql_hostname }}"
+        login_user: "{{ mysql_username }}"
+        login_password: "{{ mysql_password }}"
+        login_db: "{{ mysql_database }}"
+        query: |
+            INSERT INTO `{{ mysql_event_table }}` (`uid`, `title`, `timestamp`, `status`) VALUES ("{{hostvars[inventory_hostname]['uid']}}", "{{ inventory_hostname }}", "{{ now(utc=False, fmt='%Y-%m-%d %H:%M:%S') }}", "fail")
+      register: log_result
+  when: 
+    - device_password_updated == false 

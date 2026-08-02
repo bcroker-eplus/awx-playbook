@@ -1,0 +1,15 @@
+rpc_update_password: | 
+          <config>
+              <configuration>
+                      <system>
+                          <login>
+                              <user>
+                                  <name>{{ local_user }}</name>
+                                  <authentication>
+                                      <encrypted-password>{{  new_password | password_hash('md5') }}</encrypted-password>
+                                  </authentication>
+                              </user>
+                          </login>
+                      </system>
+              </configuration>
+          </config>

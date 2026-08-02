@@ -1,0 +1,7 @@
+rpc_update_password: | 
+          { 
+              "jsonrpc": "2.0", 
+              "method": "setAccountPassword",
+              "params": 
+                  {"password": "{{ new_password }}"}
+          }
